@@ -243,3 +243,17 @@ class HealthcareAPITests(APITestCase):
             self.client.get(f"{MAPPINGS_URL}{patient['id']}/").status_code,
             status.HTTP_404_NOT_FOUND,
         )
+
+
+class FrontendAndHealthTests(APITestCase):
+    def test_root_serves_frontend(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertContains(response, "CareBridge")
+        self.assertContains(response, "/static/frontend/app.js")
+        self.assertContains(response, "/static/frontend/styles.css")
+
+    def test_health_endpoint_returns_ok_json(self):
+        response = self.client.get("/health/")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.json()["status"], "ok")

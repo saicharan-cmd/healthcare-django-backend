@@ -1,10 +1,13 @@
 # Healthcare Backend
 
-A REST API for managing users, patients, doctors, and patient-doctor
-assignments. Live API: https://healthcare-backend-3r6q.onrender.com
+A healthcare app with a web frontend and REST API for managing users,
+patients, doctors, and patient-doctor assignments.
+Live: https://healthcare-backend-3r6q.onrender.com
 
 ## Key Features
 
+- Web frontend (CareBridge) served by Django at `/` — dashboard, patients,
+  doctors, and assignments, with a one-tap demo login
 - User registration and login with JWT authentication
 - Patient CRUD, private to the user who created each patient
 - Doctor CRUD, visible to all authenticated users
@@ -15,6 +18,8 @@ assignments. Live API: https://healthcare-backend-3r6q.onrender.com
 ## Tech Stack
 
 - Python, Django, Django REST Framework
+- Vanilla HTML/CSS/JavaScript frontend (no build step), served as Django
+  template + static files on the same origin as the API
 - djangorestframework-simplejwt
 - PostgreSQL
 - Gunicorn and WhiteNoise (production serving)
@@ -50,7 +55,8 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-The API runs at `http://127.0.0.1:8000/api/`. Register at
+Open `http://127.0.0.1:8000/` for the frontend. The API runs at
+`http://127.0.0.1:8000/api/` and a health check at `/health/`. Register at
 `POST /api/auth/register/`, log in at `POST /api/auth/login/`, then send the
 returned access token as `Authorization: Bearer <token>` on patient, doctor,
 and mapping requests.

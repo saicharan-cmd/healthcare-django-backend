@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CareBridge — Healthcare Management</title>
+  <meta name="description" content="Manage patients, doctors, and care assignments in one place.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d9488' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z'/%3E%3Cpath d='M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/frontend/styles.css">
+</head>
+<body>
+  <div id="slow-banner" class="slow-banner" hidden>
+    <span class="spinner spinner-sm" aria-hidden="true"></span>
+    Waking up the server — the first load can take around 50 seconds. Please hang on.
+  </div>
+
+  <!-- ============ Auth screen ============ -->
+  <main id="auth-view" class="auth-wrap" hidden>
+    <section class="auth-hero">
+      <div class="brand brand-light">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>
+        </span>
+        <span class="brand-name">CareBridge</span>
+      </div>
+      <h1>Patients, doctors and care assignments — in one calm place.</h1>
+      <p>Keep patient records private to you, browse the doctor directory, and assign the right doctor to every patient in seconds.</p>
+      <ul class="hero-points">
+        <li>Private patient records, visible only to you</li>
+        <li>Doctor directory with specialization search</li>
+        <li>One-click patient–doctor assignments</li>
+      </ul>
+    </section>
+
+    <section class="auth-card">
+      <div class="auth-tabs" role="tablist">
+        <button id="tab-login" class="auth-tab active" type="button">Sign in</button>
+        <button id="tab-register" class="auth-tab" type="button">Create account</button>
+      </div>
+
+      <div id="auth-alert" class="alert" hidden></div>
+
+      <form id="login-form" novalidate>
+        <h2>Welcome back</h2>
+        <p class="muted">Sign in to manage your patients and assignments.</p>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="login-email" autocomplete="email" placeholder="you@example.com" required>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="login-password" autocomplete="current-password" placeholder="Your password" required>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit" id="login-submit">Sign in</button>
+        <div class="auth-divider"><span>or</span></div>
+        <button class="btn btn-outline btn-block" type="button" id="demo-login">Try the demo account</button>
+        <p class="muted small center">No account yet? <button class="link-btn" type="button" data-goto="register">Create one</button></p>
+      </form>
+
+      <form id="register-form" novalidate hidden>
+        <h2>Create your account</h2>
+        <p class="muted">Register once, then sign in with your email and password.</p>
+        <label class="field">
+          <span>Full name</span>
+          <input type="text" id="register-name" autocomplete="name" placeholder="e.g. Priya Sharma" required>
+        </label>
+        <label class="field">
+          <span>Email</span>
+          <input type="email" id="register-email" autocomplete="email" placeholder="you@example.com" required>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input type="password" id="register-password" autocomplete="new-password" placeholder="At least 8 characters" required>
+          <small class="hint">Use a mix of letters, numbers and symbols. Avoid common passwords.</small>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit" id="register-submit">Create account</button>
+        <p class="muted small center">Already registered? <button class="link-btn" type="button" data-goto="login">Sign in</button></p>
+      </form>
+    </section>
+  </main>
+
+  <!-- ============ App screen ============ -->
+  <div id="app-view" class="app-shell" hidden>
+    <aside class="sidebar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="M3.22 12H9.5l.5-1 2 4.5 2-7 1.5 3.5h5.27"/></svg>
+        </span>
+        <span class="brand-name">CareBridge</span>
+      </div>
+      <nav class="side-nav" id="side-nav">
+        <button type="button" data-view="dashboard" class="nav-item active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
+          Dashboard
+        </button>
+        <button type="button" data-view="patients" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Patients
+        </button>
+        <button type="button" data-view="doctors" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6 6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3"/><path d="M8 15v1a6 6 0 0 0 6 6 6 6 0 0 0 6-6v-4"/><circle cx="20" cy="10" r="2"/></svg>
+          Doctors
+        </button>
+        <button type="button" data-view="assignments" class="nav-item">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          Assignments
+        </button>
+      </nav>
+      <div class="side-foot">
+        <div class="user-chip">
+          <span class="avatar" id="user-avatar">?</span>
+          <span class="user-meta">
+            <strong id="user-name">—</strong>
+            <small id="user-email">—</small>
+          </span>
+        </div>
+        <button class="btn btn-ghost btn-block" type="button" id="logout-btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
+          Sign out
+        </button>
+      </div>
+    </aside>
+
+    <main class="content">
+      <div id="page-loading" class="page-loading" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <p>Loading your workspace…</p>
+      </div>
+      <div id="page"></div>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+
+  <script src="/static/frontend/app.js" defer></script>
+</body>
+</html>
