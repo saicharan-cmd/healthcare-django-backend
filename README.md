@@ -21,6 +21,13 @@ assignments. Live API: https://healthcare-backend-3r6q.onrender.com
 
 ## Installation and Setup
 
+On Windows, double-click `setup.bat` (or run `.\setup.ps1`). It creates the
+virtual environment, installs dependencies, creates `.env`, creates the
+PostgreSQL user/database, and runs migrations. Add `-RunServer` to start the
+server right after setup.
+
+Manual setup:
+
 ```bash
 git clone https://github.com/saicharan-cmd/healthcare-django-backend.git
 cd healthcare-django-backend
