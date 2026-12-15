@@ -606,7 +606,7 @@ function openPatientForm(patientId = null) {
           ${patient ? "Save changes" : "Add patient"}</button>
       </div>
     </form>`);
-  $("[data-close]", modal).onclick = closeModal;
+  $$("[data-close]", modal).forEach((btn) => { btn.onclick = closeModal; });
 
   $("#patient-form", modal).addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -830,7 +830,7 @@ function openDoctorForm(doctorId = null) {
           ${doctor ? "Save changes" : "Add doctor"}</button>
       </div>
     </form>`);
-  $("[data-close]", modal).onclick = closeModal;
+  $$("[data-close]", modal).forEach((btn) => { btn.onclick = closeModal; });
 
   $("#doctor-form", modal).addEventListener("submit", async (event) => {
     event.preventDefault();
