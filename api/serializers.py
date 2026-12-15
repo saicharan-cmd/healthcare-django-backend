@@ -1,5 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db.models import Q
 from rest_framework import serializers
 
 from .models import Doctor, Patient, PatientDoctorMapping
@@ -14,15 +16,20 @@ class RegisterSerializer(serializers.Serializer):
 
     def validate_email(self, value):
         value = value.strip().lower()
-        if User.objects.filter(username=value).exists() or User.objects.filter(
-            email__iexact=value
-        ).exists():
+        if User.objects.filter(Q(username=value) | Q(email__iexact=value)).exists():
             raise serializers.ValidationError("A user with this email already exists.")
         return value
 
-    def validate_password(self, value):
-        validate_password(value)
-        return value
+    def validate(self, attrs):
+        # Validate against a temporary user so similarity checks work too.
+        candidate = User(
+            username=attrs["email"], email=attrs["email"], first_name=attrs["name"]
+        )
+        try:
+            validate_password(attrs["password"], user=candidate)
+        except DjangoValidationError as error:
+            raise serializers.ValidationError({"password": error.messages}) from error
+        return attrs
 
     def create(self, validated_data):
         # Email doubles as the username, so login is email + password.
@@ -40,8 +47,6 @@ class LoginSerializer(serializers.Serializer):
 
 
 class PatientSerializer(serializers.ModelSerializer):
-    created_by = serializers.PrimaryKeyRelatedField(read_only=True)
-
     class Meta:
         model = Patient
         fields = [
@@ -60,8 +65,6 @@ class PatientSerializer(serializers.ModelSerializer):
 
 
 class DoctorSerializer(serializers.ModelSerializer):
-    created_by = serializers.PrimaryKeyRelatedField(read_only=True)
-
     class Meta:
         model = Doctor
         fields = [
@@ -105,36 +108,36 @@ class PatientDoctorMappingSerializer(serializers.ModelSerializer):
             "assigned_at",
         ]
         read_only_fields = ["id", "assigned_at"]
-        # Duplicate check is done in validate() so both patient/doctor and
-        # patient_id/doctor_id payloads are handled the same way.
+        # Duplicate check is done in validate() so both payload forms
+        # (patient/doctor and patient_id/doctor_id) behave the same way.
         validators = []
 
-    def validate(self, attrs):
-        patient = attrs.pop("patient", None)
-        doctor = attrs.pop("doctor", None)
-        patient_id = attrs.pop("patient_id", None)
-        doctor_id = attrs.pop("doctor_id", None)
-
-        if patient is None and patient_id is not None:
-            patient = Patient.objects.filter(pk=patient_id).first()
-            if patient is None:
+    @staticmethod
+    def _resolve(attrs, field, model):
+        """Return the related object from either `<field>` or `<field>_id`."""
+        instance = attrs.pop(field, None)
+        instance_id = attrs.pop(f"{field}_id", None)
+        if instance is None and instance_id is not None:
+            instance = model.objects.filter(pk=instance_id).first()
+            if instance is None:
                 raise serializers.ValidationError(
-                    {"patient_id": "Patient not found."}
+                    {f"{field}_id": f"{model.__name__} not found."}
                 )
-        if doctor is None and doctor_id is not None:
-            doctor = Doctor.objects.filter(pk=doctor_id).first()
-            if doctor is None:
-                raise serializers.ValidationError({"doctor_id": "Doctor not found."})
-
-        if patient is None:
+        if instance is None:
             raise serializers.ValidationError(
-                {"patient": "This field is required (or use patient_id)."}
+                {field: f"This field is required (or use {field}_id)."}
             )
-        if doctor is None:
-            raise serializers.ValidationError(
-                {"doctor": "This field is required (or use doctor_id)."}
-            )
+        return instance
 
+    def validate(self, attrs):
+        patient = self._resolve(attrs, "patient", Patient)
+        doctor = self._resolve(attrs, "doctor", Doctor)
+
+        request = self.context.get("request")
+        if request is not None and patient.created_by_id != request.user.id:
+            raise serializers.ValidationError(
+                {"patient": "You can only assign doctors to your own patients."}
+            )
         if PatientDoctorMapping.objects.filter(patient=patient, doctor=doctor).exists():
             raise serializers.ValidationError(
                 "This doctor is already assigned to this patient."

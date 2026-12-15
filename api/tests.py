@@ -1,8 +1,5 @@
-from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
-
-User = get_user_model()
 
 REGISTER_URL = "/api/auth/register/"
 LOGIN_URL = "/api/auth/login/"
@@ -12,13 +9,16 @@ MAPPINGS_URL = "/api/mappings/"
 
 
 class HealthcareAPITests(APITestCase):
-    def register_and_login(self, email="saicharan@example.com"):
+    def register(self, email="saicharan@example.com"):
         response = self.client.post(
             REGISTER_URL,
             {"name": "Saicharan", "email": email, "password": "StrongPass@123"},
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return response
+
+    def login(self, email="saicharan@example.com"):
         response = self.client.post(
             LOGIN_URL,
             {"email": email, "password": "StrongPass@123"},
@@ -27,6 +27,26 @@ class HealthcareAPITests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertIn("access", response.data)
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
+        return response.data
+
+    def register_and_login(self, email="saicharan@example.com"):
+        self.register(email)
+        return self.login(email)
+
+    def create_patient(self, name="Ravi Kumar", age=34, gender="Male"):
+        response = self.client.post(
+            PATIENTS_URL, {"name": name, "age": age, "gender": gender}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        return response.data
+
+    def create_doctor(self, name="Anitha Rao", specialization="Cardiology"):
+        response = self.client.post(
+            DOCTORS_URL,
+            {"name": name, "specialization": specialization},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         return response.data
 
     def test_register_login_and_duplicate_email(self):
@@ -55,7 +75,9 @@ class HealthcareAPITests(APITestCase):
 
     def test_unauthenticated_access_is_rejected(self):
         for url in [PATIENTS_URL, DOCTORS_URL, MAPPINGS_URL]:
-            self.assertEqual(self.client.get(url).status_code, status.HTTP_401_UNAUTHORIZED)
+            self.assertEqual(
+                self.client.get(url).status_code, status.HTTP_401_UNAUTHORIZED
+            )
 
     def test_patient_crud_and_ownership(self):
         self.register_and_login()
@@ -99,15 +121,9 @@ class HealthcareAPITests(APITestCase):
             status.HTTP_404_NOT_FOUND,
         )
 
-        self.register_and_login(email="owner2@example.com")
-        # Back as a fresh owner flow: create then delete own patient.
-        created = self.client.post(
-            PATIENTS_URL,
-            {"name": "Meena", "age": 28, "gender": "Female"},
-            format="json",
-        )
+        self.login()
         self.assertEqual(
-            self.client.delete(f"{PATIENTS_URL}{created.data['id']}/").status_code,
+            self.client.delete(f"{PATIENTS_URL}{patient_id}/").status_code,
             status.HTTP_204_NO_CONTENT,
         )
 
@@ -142,7 +158,11 @@ class HealthcareAPITests(APITestCase):
         )
         response = self.client.put(
             f"{DOCTORS_URL}{doctor_id}/",
-            {"name": "Anitha Rao", "specialization": "Cardiology", "experience_years": 11},
+            {
+                "name": "Anitha Rao",
+                "specialization": "Cardiology",
+                "experience_years": 11,
+            },
             format="json",
         )
         self.assertEqual(response.data["experience_years"], 11)
@@ -153,16 +173,8 @@ class HealthcareAPITests(APITestCase):
 
     def test_mapping_flow_and_duplicate(self):
         self.register_and_login()
-        patient = self.client.post(
-            PATIENTS_URL,
-            {"name": "Ravi Kumar", "age": 34, "gender": "Male"},
-            format="json",
-        ).data
-        doctor = self.client.post(
-            DOCTORS_URL,
-            {"name": "Anitha Rao", "specialization": "Cardiology"},
-            format="json",
-        ).data
+        patient = self.create_patient()
+        doctor = self.create_doctor()
 
         response = self.client.post(
             MAPPINGS_URL,
@@ -194,3 +206,40 @@ class HealthcareAPITests(APITestCase):
             status.HTTP_204_NO_CONTENT,
         )
         self.assertEqual(len(self.client.get(MAPPINGS_URL).data), 0)
+
+    def test_other_users_cannot_modify_doctors_or_map_patients(self):
+        self.register_and_login()
+        patient = self.create_patient()
+        doctor = self.create_doctor()
+
+        self.register_and_login(email="other@example.com")
+        # Doctors are visible to everyone, but only the owner can change one.
+        self.assertEqual(
+            self.client.get(f"{DOCTORS_URL}{doctor['id']}/").status_code,
+            status.HTTP_200_OK,
+        )
+        self.assertEqual(
+            self.client.put(
+                f"{DOCTORS_URL}{doctor['id']}/",
+                {"name": "Changed", "specialization": "Neurology"},
+                format="json",
+            ).status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        self.assertEqual(
+            self.client.delete(f"{DOCTORS_URL}{doctor['id']}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )
+        # Another user's patient cannot be mapped or viewed through mappings.
+        self.assertEqual(
+            self.client.post(
+                MAPPINGS_URL,
+                {"patient_id": patient["id"], "doctor_id": doctor["id"]},
+                format="json",
+            ).status_code,
+            status.HTTP_400_BAD_REQUEST,
+        )
+        self.assertEqual(
+            self.client.get(f"{MAPPINGS_URL}{patient['id']}/").status_code,
+            status.HTTP_404_NOT_FOUND,
+        )

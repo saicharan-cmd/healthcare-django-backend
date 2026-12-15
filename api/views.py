@@ -1,4 +1,4 @@
-from django.contrib.auth import authenticate, get_user_model
+from django.contrib.auth import authenticate
 from django.shortcuts import get_object_or_404
 from rest_framework import status, viewsets
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -15,17 +15,23 @@ from .serializers import (
     RegisterSerializer,
 )
 
-User = get_user_model()
-
 
 def user_payload(user):
-    return {"id": user.id, "name": user.first_name or user.username, "email": user.email}
+    return {
+        "id": user.id,
+        "name": user.first_name or user.username,
+        "email": user.email,
+    }
 
 
-class RegisterView(APIView):
+class PublicAPIView(APIView):
+    """Base for the unauthenticated auth endpoints."""
+
     permission_classes = [AllowAny]
     authentication_classes = []
 
+
+class RegisterView(PublicAPIView):
     def post(self, request):
         serializer = RegisterSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -36,10 +42,7 @@ class RegisterView(APIView):
         )
 
 
-class LoginView(APIView):
-    permission_classes = [AllowAny]
-    authentication_classes = []
-
+class LoginView(PublicAPIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -59,49 +62,58 @@ class LoginView(APIView):
                 "access": str(refresh.access_token),
                 "refresh": str(refresh),
                 "user": user_payload(user),
-            },
-            status=status.HTTP_200_OK,
+            }
         )
 
 
-class PatientViewSet(viewsets.ModelViewSet):
+class OwnedViewSet(viewsets.ModelViewSet):
+    """ViewSet that stamps the logged-in user as the record owner."""
+
+    permission_classes = [IsAuthenticated]
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user)
+
+
+class PatientViewSet(OwnedViewSet):
     """Patients are private: each user only sees/manages their own."""
 
     serializer_class = PatientSerializer
-    permission_classes = [IsAuthenticated]
 
     def get_queryset(self):
         return Patient.objects.filter(created_by=self.request.user)
 
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
 
+class DoctorViewSet(OwnedViewSet):
+    """Doctors are visible to all users; only the owner can change one."""
 
-class DoctorViewSet(viewsets.ModelViewSet):
     serializer_class = DoctorSerializer
-    permission_classes = [IsAuthenticated]
-    queryset = Doctor.objects.all()
 
-    def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+    def get_queryset(self):
+        if self.action in {"update", "partial_update", "destroy"}:
+            return Doctor.objects.filter(created_by=self.request.user)
+        return Doctor.objects.all()
 
 
 class PatientDoctorMappingViewSet(viewsets.ModelViewSet):
     """
     POST   /api/mappings/                 assign a doctor to a patient
-    GET    /api/mappings/                 all mappings
+    GET    /api/mappings/                 mappings for the user's patients
     GET    /api/mappings/<patient_id>/    doctors assigned to that patient
     DELETE /api/mappings/<id>/            remove a mapping by its own id
     """
 
     serializer_class = PatientDoctorMappingSerializer
     permission_classes = [IsAuthenticated]
-    queryset = PatientDoctorMapping.objects.select_related("patient", "doctor").all()
     http_method_names = ["get", "post", "delete", "head", "options"]
+
+    def get_queryset(self):
+        return PatientDoctorMapping.objects.select_related("patient", "doctor").filter(
+            patient__created_by=self.request.user
+        )
 
     def retrieve(self, request, *args, **kwargs):
         # Per the assignment, the id in GET /api/mappings/<id>/ is a patient id.
-        patient = get_object_or_404(Patient, pk=kwargs["pk"])
+        patient = get_object_or_404(Patient, pk=kwargs["pk"], created_by=request.user)
         mappings = self.get_queryset().filter(patient=patient)
-        serializer = self.get_serializer(mappings, many=True)
-        return Response(serializer.data)
+        return Response(self.get_serializer(mappings, many=True).data)

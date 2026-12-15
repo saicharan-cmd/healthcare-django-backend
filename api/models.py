@@ -8,7 +8,24 @@ phone_validator = RegexValidator(
 )
 
 
-class Patient(models.Model):
+def phone_number_field():
+    return models.CharField(
+        max_length=15, validators=[phone_validator], blank=True, default=""
+    )
+
+
+class OwnedModel(models.Model):
+    """Base for user-owned records, newest first."""
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        abstract = True
+        ordering = ["-created_at"]
+
+
+class Patient(OwnedModel):
     class Gender(models.TextChoices):
         MALE = "Male", "Male"
         FEMALE = "Female", "Female"
@@ -19,46 +36,28 @@ class Patient(models.Model):
         validators=[MinValueValidator(0), MaxValueValidator(150)]
     )
     gender = models.CharField(max_length=10, choices=Gender.choices)
-    phone_number = models.CharField(
-        max_length=15, validators=[phone_validator], blank=True, default=""
-    )
+    phone_number = phone_number_field()
     address = models.TextField(blank=True, default="")
     medical_history = models.TextField(blank=True, default="")
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="patients",
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="patients"
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-created_at"]
 
     def __str__(self):
         return self.name
 
 
-class Doctor(models.Model):
+class Doctor(OwnedModel):
     name = models.CharField(max_length=150)
     specialization = models.CharField(max_length=150)
     email = models.EmailField(blank=True, default="")
-    phone_number = models.CharField(
-        max_length=15, validators=[phone_validator], blank=True, default=""
-    )
+    phone_number = phone_number_field()
     experience_years = models.PositiveIntegerField(
         default=0, validators=[MaxValueValidator(70)]
     )
     created_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.CASCADE,
-        related_name="doctors",
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="doctors"
     )
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
-
-    class Meta:
-        ordering = ["-created_at"]
 
     def __str__(self):
         return f"Dr. {self.name} ({self.specialization})"
