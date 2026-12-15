@@ -5,6 +5,10 @@ A healthcare backend built with **Django**, **Django REST Framework (DRF)**,
 Users register and log in, then manage patient and doctor records and assign
 doctors to patients.
 
+**Live API:** https://healthcare-backend-3r6q.onrender.com
+(health check `GET /`; free Render instance, so the first request after idle
+can take ~50 seconds to wake up)
+
 ## Tech stack
 
 - Python 3.10+
