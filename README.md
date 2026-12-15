@@ -21,10 +21,11 @@ assignments. Live API: https://healthcare-backend-3r6q.onrender.com
 
 ## Installation and Setup
 
-On Windows, double-click `setup.bat` (or run `.\setup.ps1`). It creates the
-virtual environment, installs dependencies, creates `.env`, creates the
-PostgreSQL user/database, and runs migrations. Add `-RunServer` to start the
-server right after setup.
+On Windows, double-click `setup-and-run.bat`. It creates the virtual
+environment, installs dependencies, creates `.env`, creates the PostgreSQL
+user/database, runs migrations, and starts the server. After that first
+setup, double-click `run.bat` to start the server again. (`setup.bat` /
+`setup.ps1` do setup only, without starting the server.)
 
 Manual setup:
 
