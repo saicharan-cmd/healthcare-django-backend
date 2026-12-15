@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: healthcare-backend
+    runtime: python
+    plan: free
+    buildCommand: ./build.sh
+    startCommand: python manage.py migrate --noinput && gunicorn config.wsgi:application --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.7
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      # Paste the Neon PostgreSQL connection string in the Render dashboard.
+      # Never commit it to GitHub.
+      - key: DATABASE_URL
+        sync: false
