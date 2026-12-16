@@ -6,6 +6,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from .demo_seed import ensure_demo_examples
 from .models import Doctor, Patient, PatientDoctorMapping
 from .serializers import (
     DoctorSerializer,
@@ -55,6 +56,9 @@ class LoginView(PublicAPIView):
                 {"detail": "Invalid email or password."},
                 status=status.HTTP_401_UNAUTHORIZED,
             )
+        # Restore any sample records a previous demo visitor deleted.
+        # No-op for every non-demo account.
+        ensure_demo_examples(user)
         refresh = RefreshToken.for_user(user)
         return Response(
             {

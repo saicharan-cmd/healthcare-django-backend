@@ -7,7 +7,9 @@ Live: https://healthcare-backend-3r6q.onrender.com
 ## Key Features
 
 - Web frontend (CareBridge) served by Django at `/` — dashboard, patients,
-  doctors, and assignments, with a one-tap demo login
+  doctors, and assignments, with a one-tap demo login. The demo account
+  starts with sample patients, doctors, and assignments, and any sample
+  records a visitor deletes are restored on the next demo login
 - User registration and login with JWT authentication
 - Patient CRUD, private to the user who created each patient
 - Doctor CRUD, visible to all authenticated users

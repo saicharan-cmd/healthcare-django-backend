@@ -1,5 +1,9 @@
+from django.contrib.auth import get_user_model
 from rest_framework import status
 from rest_framework.test import APITestCase
+
+from .demo_seed import DEMO_EMAIL, SAMPLE_ASSIGNMENTS, SAMPLE_DOCTORS, SAMPLE_PATIENTS
+from .models import Doctor, Patient, PatientDoctorMapping
 
 REGISTER_URL = "/api/auth/register/"
 LOGIN_URL = "/api/auth/login/"
@@ -257,3 +261,76 @@ class FrontendAndHealthTests(APITestCase):
         response = self.client.get("/health/")
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.json()["status"], "ok")
+
+
+class DemoSeedTests(APITestCase):
+    def setUp(self):
+        get_user_model().objects.create_user(
+            username=DEMO_EMAIL,
+            email=DEMO_EMAIL,
+            password="DemoPass@123",
+            first_name="Demo",
+        )
+
+    def demo_login(self):
+        response = self.client.post(
+            LOGIN_URL,
+            {"email": DEMO_EMAIL, "password": "DemoPass@123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.client.credentials(
+            HTTP_AUTHORIZATION=f"Bearer {response.data['access']}"
+        )
+
+    def test_demo_login_seeds_examples_without_duplicates(self):
+        self.demo_login()
+        self.assertEqual(len(self.client.get(PATIENTS_URL).data), len(SAMPLE_PATIENTS))
+        self.assertEqual(len(self.client.get(DOCTORS_URL).data), len(SAMPLE_DOCTORS))
+        self.assertEqual(
+            len(self.client.get(MAPPINGS_URL).data), len(SAMPLE_ASSIGNMENTS)
+        )
+
+        # Logging in again must not duplicate the sample records.
+        self.demo_login()
+        self.assertEqual(Patient.objects.count(), len(SAMPLE_PATIENTS))
+        self.assertEqual(Doctor.objects.count(), len(SAMPLE_DOCTORS))
+        self.assertEqual(PatientDoctorMapping.objects.count(), len(SAMPLE_ASSIGNMENTS))
+
+    def test_deleted_demo_examples_are_restored_on_next_login(self):
+        self.demo_login()
+        patient = self.client.get(PATIENTS_URL).data[0]
+        doctor = self.client.get(DOCTORS_URL).data[0]
+        self.assertEqual(
+            self.client.delete(f"{PATIENTS_URL}{patient['id']}/").status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+        self.assertEqual(
+            self.client.delete(f"{DOCTORS_URL}{doctor['id']}/").status_code,
+            status.HTTP_204_NO_CONTENT,
+        )
+        self.assertLess(Patient.objects.count(), len(SAMPLE_PATIENTS))
+
+        self.demo_login()
+        self.assertEqual(Patient.objects.count(), len(SAMPLE_PATIENTS))
+        self.assertEqual(Doctor.objects.count(), len(SAMPLE_DOCTORS))
+        self.assertEqual(PatientDoctorMapping.objects.count(), len(SAMPLE_ASSIGNMENTS))
+
+    def test_regular_user_login_does_not_seed_examples(self):
+        self.client.post(
+            REGISTER_URL,
+            {
+                "name": "Regular",
+                "email": "regular@example.com",
+                "password": "StrongPass@123",
+            },
+            format="json",
+        )
+        response = self.client.post(
+            LOGIN_URL,
+            {"email": "regular@example.com", "password": "StrongPass@123"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(Patient.objects.count(), 0)
+        self.assertEqual(Doctor.objects.count(), 0)
